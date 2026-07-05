@@ -15,11 +15,17 @@ except ImportError as exc:
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "docs" / "bspc_submission" / "figure_data"
-OUT_DIR = ROOT / "docs" / "bspc_submission" / "plots"
+OUT_DIR = ROOT / "docs" / "bspc_submission" / "data_result_csv"
 
 DATASET_ORDER = ["BNCI2014001", "BNCI2014002", "BNCI2014004", "Macro average"]
 MODEL_ORDER = ["EEGNet", "ShallowConvNet", "DBConformer", "FastGatedConformer"]
 ABLATION_ORDER = ["Full", "No channel attention", "Temporal-only"]
+MODIFICATION_ABLATION_ORDER = [
+    "DBConformer",
+    "FGTM + S-Transformer",
+    "T-Transformer + no S-Transformer",
+    "FastGatedConformer",
+]
 COLORS = {
     "EEGNet": "#4C78A8",
     "ShallowConvNet": "#72B7B2",
@@ -28,6 +34,8 @@ COLORS = {
     "Full": "#54A24B",
     "No channel attention": "#B279A2",
     "Temporal-only": "#E45756",
+    "FGTM + S-Transformer": "#B279A2",
+    "T-Transformer + no S-Transformer": "#E45756",
 }
 
 
@@ -222,6 +230,72 @@ def plot_ablation():
     save(fig, "figure_ablation_study")
 
 
+def plot_modification_ablation_accuracy():
+    df = pd.read_csv(DATA_DIR / "modification_ablation_accuracy.csv")
+    df["dataset"] = pd.Categorical(df["dataset"], DATASET_ORDER, ordered=True)
+    df["variant"] = pd.Categorical(df["variant"], MODIFICATION_ABLATION_ORDER, ordered=True)
+    df = df.sort_values(["dataset", "variant"])
+
+    fig, ax = plt.subplots(figsize=(9.6, 4.8))
+    grouped_bar(
+        ax,
+        df,
+        x_col="dataset",
+        group_col="variant",
+        y_col="mean_accuracy",
+        yerr_col="seed_std",
+        groups=MODIFICATION_ABLATION_ORDER,
+        x_order=DATASET_ORDER,
+    )
+    ax.set_ylabel("Accuracy (%)")
+    ax.set_xlabel("")
+    ax.set_title("Modification ablation from DBConformer to FastGatedConformer")
+    ax.set_ylim(68, 79)
+    ax.legend(ncol=2, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.22))
+    add_value_labels(ax, decimals=1, dy=0.18)
+    save(fig, "figure_modification_ablation_accuracy")
+
+
+def plot_modification_ablation_parameters():
+    df = pd.read_csv(DATA_DIR / "modification_ablation_accuracy.csv")
+    df = df[df["dataset"] != "Macro average"].copy()
+    df["dataset"] = pd.Categorical(df["dataset"], DATASET_ORDER[:-1], ordered=True)
+    df["variant"] = pd.Categorical(df["variant"], MODIFICATION_ABLATION_ORDER, ordered=True)
+    df["parameters"] = pd.to_numeric(df["parameters"], errors="coerce")
+    df = df.sort_values(["dataset", "variant"])
+
+    fig, ax = plt.subplots(figsize=(9.6, 4.8))
+    grouped_bar(
+        ax,
+        df,
+        x_col="dataset",
+        group_col="variant",
+        y_col="parameters",
+        groups=MODIFICATION_ABLATION_ORDER,
+        x_order=DATASET_ORDER[:-1],
+    )
+    ax.set_ylabel("Trainable parameters")
+    ax.set_xlabel("")
+    ax.set_title("Parameter count of modification ablation variants")
+    ax.set_ylim(0, df["parameters"].max() * 1.2)
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{int(x):,}"))
+    ax.legend(ncol=2, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.22))
+    for patch in ax.patches:
+        height = patch.get_height()
+        if pd.isna(height):
+            continue
+        ax.text(
+            patch.get_x() + patch.get_width() / 2,
+            height * 1.06,
+            f"{int(height):,}",
+            ha="center",
+            va="bottom",
+            fontsize=7,
+            rotation=90,
+        )
+    save(fig, "figure_modification_ablation_parameters")
+
+
 def plot_subject_level():
     df = pd.read_csv(DATA_DIR / "subject_level_accuracy.csv")
     models = ["DBConformer", "FastGatedConformer"]
@@ -253,6 +327,8 @@ def main():
     plot_parameters()
     plot_runtime()
     plot_ablation()
+    plot_modification_ablation_accuracy()
+    plot_modification_ablation_parameters()
     plot_subject_level()
     print(f"Saved figures to: {OUT_DIR}")
 

@@ -13,11 +13,19 @@ OUT_DIR = ROOT / "docs" / "bspc_submission" / "figure_data"
 DATASETS = ["BNCI2014001", "BNCI2014002", "BNCI2014004"]
 
 MAIN_MODELS = ["EEGNet", "shallow", "DBConformer", "FastGatedConformer"]
+MODIFICATION_ABLATION_MODELS = [
+    "DBConformer",
+    "FGTM_SpatialTransformer",
+    "TemporalTransformer_NoSpatialTransformer",
+    "FastGatedConformer",
+]
 MODEL_LABELS = {
     "EEGNet": "EEGNet",
     "shallow": "ShallowConvNet",
     "DBConformer": "DBConformer",
     "FastGatedConformer": "FastGatedConformer",
+    "FGTM_SpatialTransformer": "FGTM + S-Transformer",
+    "TemporalTransformer_NoSpatialTransformer": "T-Transformer + no S-Transformer",
 }
 
 PARAM_FALLBACKS = {
@@ -211,6 +219,59 @@ def export_ablation(all_groups):
     )
 
 
+def export_modification_ablation(all_groups):
+    rows = []
+    for dataset in DATASETS:
+        groups = all_groups[dataset]
+        for model in MODIFICATION_ABLATION_MODELS:
+            key_candidates = [
+                key for key in groups
+                if key[0] == model
+                and key[1] in {"0", "0.0"}
+                and key[2] == "all"
+                and key[3] == "True"
+            ]
+            if not key_candidates:
+                continue
+            summary = summarize(groups[key_candidates[-1]])
+            if summary["n"] < 5:
+                continue
+            params = summary["params"]
+            if params is None and (dataset, model) in PARAM_FALLBACKS:
+                params = PARAM_FALLBACKS[(dataset, model)]
+            rows.append({
+                "dataset": dataset,
+                "variant": MODEL_LABELS[model],
+                "mean_accuracy": round(summary["mean"], 3),
+                "seed_std": round(summary["seed_std"], 3),
+                "n_seeds": summary["n"],
+                "parameters": params if params is not None else "",
+            })
+
+    macro = defaultdict(list)
+    macro_std = defaultdict(list)
+    for row in rows:
+        macro[row["variant"]].append(float(row["mean_accuracy"]))
+        macro_std[row["variant"]].append(float(row["seed_std"]))
+    for model in MODIFICATION_ABLATION_MODELS:
+        label = MODEL_LABELS[model]
+        if len(macro[label]) == len(DATASETS):
+            rows.append({
+                "dataset": "Macro average",
+                "variant": label,
+                "mean_accuracy": round(float(np.mean(macro[label])), 3),
+                "seed_std": round(float(np.mean(macro_std[label])), 3),
+                "n_seeds": 5,
+                "parameters": "",
+            })
+
+    write_csv(
+        OUT_DIR / "modification_ablation_accuracy.csv",
+        rows,
+        ["dataset", "variant", "mean_accuracy", "seed_std", "n_seeds", "parameters"],
+    )
+
+
 def export_params():
     rows = []
     for dataset in DATASETS:
@@ -259,6 +320,7 @@ These CSV files are generated from the existing training logs and recorded runti
 - `parameter_count.csv`: for the parameter count comparison figure.
 - `runtime_minutes.csv`: for the runtime comparison figure.
 - `ablation_accuracy.csv`: for the ablation study figure.
+- `modification_ablation_accuracy.csv`: for isolating the two DBConformer-to-FastGatedConformer modifications.
 
 ## Manual Figures Still Needed
 
@@ -279,6 +341,7 @@ def main():
     all_groups = {dataset: group_rows(formal_rows(dataset)) for dataset in DATASETS}
     export_main_accuracy(all_groups)
     export_ablation(all_groups)
+    export_modification_ablation(all_groups)
     export_params()
     export_runtime()
     export_notes()

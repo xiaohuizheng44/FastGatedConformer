@@ -1,26 +1,34 @@
-# Data and generated artifacts
-data/
-logs/
-runs/
-*.ckpt
-*.pth
-*.pt
-*.npy
-*.npz
-
-# Python
 __pycache__/
-*.pyc
-.venv/
-venv/
-
-# IDE / OS
+*.py[cod]
+*.pyo
+*.pyd
 .idea/
 .vscode/
+
+# Local datasets and generated training artifacts
+data/
+runs/
+logs/
+*.ckpt
+
+# Large/raw downloaded archives
+*.zip
+*.rar
+*.7z
+*.mat
+
+# Manuscript/submission working files
+docs/bspc_submission/docx/
+docs/bspc_submission/*.docx
+docs/bspc_submission/*.zip
+
+# Render/check artifacts
+*_preview.png
+fresh_review*/
+render_check*/
+lo_pdf_check/
+docx_render_check/
+
+# OS/editor noise
 .DS_Store
 Thumbs.db
-
-# Generated manuscript files
-docs/bspc_submission/docx/
-docs/bspc_submission/rendered/
-docs/bspc_submission/plots/

@@ -15,9 +15,16 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 import pandas as pd
-from utils.network import backbone_net, backbone_net_deep, backbone_net_shallow, backbone_net_ifnet, \
-    backbone_net_fbcnet, backbone_net_adfcnn, backbone_net_conformer, backbone_net_fbmsnet, backbone_net_dbconformer, \
-    backbone_net_dgmambaconformer, backbone_net_fastgatedconformer
+from utils.network import (
+    backbone_net,
+    backbone_net_shallow,
+    backbone_net_dbconformer,
+    backbone_net_dgmambaconformer,
+    backbone_net_fastgatedconformer,
+    backbone_net_fgtm_spatial_transformer,
+    backbone_net_fgtm_spatial_fgtm,
+    backbone_net_temporal_transformer_no_spatial_transformer,
+)
 from utils.LogRecord import LogRecord
 from utils.dataloader import read_mi_combine_tar
 from utils.utils import fix_random_seed, cal_acc_comb, data_loader
@@ -26,12 +33,21 @@ import sys
 import warnings
 warnings.filterwarnings('ignore')
 
+END_TO_END_BACKBONES = [
+    'DBConformer',
+    'DGMambaConformer',
+    'FastGatedConformer',
+    'FGTM_SpatialTransformer',
+    'FGTM_SpatialFGTM',
+    'TemporalTransformer_NoSpatialTransformer',
+]
+
 
 def infer_feature_deep_dim(netF, args):
     was_training = netF.training
     netF.eval()
     with torch.no_grad():
-        if args.backbone in ['EEGNet', 'deep', 'shallow']:
+        if args.backbone in ['EEGNet', 'shallow']:
             dummy = torch.zeros(2, 1, args.chn, args.time_sample_num)
         else:
             dummy = torch.zeros(2, args.chn, args.time_sample_num)
@@ -48,9 +64,10 @@ def parse_cli_args():
     parser.add_argument('device_id', nargs='?', default=None,
                         help='Optional CUDA device id, e.g. 0. If omitted, CUDA is used when available.')
     parser.add_argument('--backbone', default='FastGatedConformer',
-                        choices=['EEGNet', 'deep', 'shallow', 'IFNet', 'FBCNet', 'ADFCNN',
-                                 'Conformer', 'FBMSNet', 'DBConformer', 'DGMambaConformer',
-                                 'FastGatedConformer'],
+                        choices=['EEGNet', 'shallow', 'DBConformer', 'DGMambaConformer',
+                                 'FastGatedConformer', 'FGTM_SpatialTransformer',
+                                 'FGTM_SpatialFGTM',
+                                 'TemporalTransformer_NoSpatialTransformer'],
                         help='Backbone model to evaluate.')
     parser.add_argument('--data-names', nargs='+', default=['BNCI2014002'],
                         help='Dataset names to evaluate.')
@@ -66,6 +83,8 @@ def parse_cli_args():
                         help='Feature branch to use. all = temporal + spatial fusion.')
     parser.add_argument('--no-channel-attention', action='store_true',
                         help='Disable channel attention pooling and use mean pooling for spatial features.')
+    parser.add_argument('--no-fgtm', action='store_true',
+                        help='Disable the Fast Gated Temporal Mixer and use the temporal embedding directly.')
     return parser.parse_args()
 
 
@@ -123,26 +142,20 @@ def train_target(args):
     netC = None
     if args.backbone == 'EEGNet':
         netF, netC = backbone_net(args, return_type='xy')
-    elif args.backbone == 'deep':
-        netF, netC = backbone_net_deep(args, return_type='xy')
     elif args.backbone == 'shallow':
         netF, netC = backbone_net_shallow(args, return_type='xy')
-    elif args.backbone == 'IFNet':
-        netF, netC = backbone_net_ifnet(args, return_type='xy')
-    elif args.backbone == 'FBCNet':
-        netF = backbone_net_fbcnet(args, return_type='xy')
-    elif args.backbone == 'ADFCNN':
-        netF, netC = backbone_net_adfcnn(args, return_type='xy')
-    elif args.backbone == 'Conformer':
-        netF = backbone_net_conformer(args, return_type='xy')
-    elif args.backbone == 'FBMSNet':
-        netF, netC = backbone_net_fbmsnet(args, return_type='xy')
     elif args.backbone == 'DBConformer':
         netF = backbone_net_dbconformer(args)
     elif args.backbone == 'DGMambaConformer':
         netF = backbone_net_dgmambaconformer(args)
     elif args.backbone == 'FastGatedConformer':
         netF = backbone_net_fastgatedconformer(args)
+    elif args.backbone == 'FGTM_SpatialTransformer':
+        netF = backbone_net_fgtm_spatial_transformer(args)
+    elif args.backbone == 'FGTM_SpatialFGTM':
+        netF = backbone_net_fgtm_spatial_fgtm(args)
+    elif args.backbone == 'TemporalTransformer_NoSpatialTransformer':
+        netF = backbone_net_temporal_transformer_no_spatial_transformer(args)
     model_modules = [netF] if netC is None else [netF, netC]
     model_params = sum(p.numel() for module in model_modules for p in module.parameters())
     trainable_params = sum(p.numel() for module in model_modules for p in module.parameters() if p.requires_grad)
@@ -150,7 +163,7 @@ def train_target(args):
     print(param_str)
     args.log.record(param_str)
     if args.data_env != 'local':
-        if args.backbone == 'FBCNet' or args.backbone == 'Conformer' or args.backbone == 'DBConformer' or args.backbone == 'DGMambaConformer' or args.backbone == 'FastGatedConformer':
+        if args.backbone in END_TO_END_BACKBONES:
             netF = netF.cuda()
             base_network = netF
             optimizer_f = optim.Adam(netF.parameters(), lr=args.lr)
@@ -160,7 +173,7 @@ def train_target(args):
             optimizer_f = optim.Adam(netF.parameters(), lr=args.lr)
             optimizer_c = optim.Adam(netC.parameters(), lr=args.lr)
     if args.data_env == 'local':
-        if args.backbone == 'FBCNet' or args.backbone == 'Conformer' or args.backbone == 'DBConformer' or args.backbone == 'DGMambaConformer' or args.backbone == 'FastGatedConformer':
+        if args.backbone in END_TO_END_BACKBONES:
             base_network = netF
             optimizer_f = optim.Adam(netF.parameters(), lr=args.lr)
         else:
@@ -206,7 +219,7 @@ def train_target(args):
         if inputs_source.size(0) == 1:
             continue
         iter_num += 1
-        if 'ADFCNN' in args.backbone or 'Conformer' in args.backbone or args.backbone == 'DBConformer' or args.backbone == 'DGMambaConformer' or args.backbone == 'FastGatedConformer':
+        if args.backbone in END_TO_END_BACKBONES:
             inputs_source = inputs_source.unsqueeze_(3)
             inputs_source = inputs_source.permute(0, 3, 1, 2)
         features_source, outputs_source = base_network(inputs_source)
@@ -219,13 +232,13 @@ def train_target(args):
             domain_loss = domain_criterion(domain_outputs, domain_labels)
             total_loss = total_loss + domain_loss
         optimizer_f.zero_grad()
-        if args.backbone != 'FBCNet' and args.backbone != 'Conformer' and args.backbone != 'DBConformer' and args.backbone != 'DGMambaConformer' and args.backbone != 'FastGatedConformer':
+        if args.backbone not in END_TO_END_BACKBONES:
             optimizer_c.zero_grad()
         if use_subject_adv:
             optimizer_d.zero_grad()
         total_loss.backward()
         optimizer_f.step()
-        if args.backbone != 'FBCNet' and args.backbone != 'Conformer' and args.backbone != 'DBConformer' and args.backbone != 'DGMambaConformer' and args.backbone != 'FastGatedConformer':
+        if args.backbone not in END_TO_END_BACKBONES:
             optimizer_c.step()
         if use_subject_adv:
             optimizer_d.step()
@@ -262,34 +275,37 @@ if __name__ == '__main__':
 
     for data_name in data_name_list:
         weight = 1
+        paradigm = None
         if data_name == 'BNCI2014001': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num = 'MI', 9, 22, 2, 1001, 250, 144
         if data_name == 'BNCI2014002': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num = 'MI', 14, 15, 2, 2561, 512, 100
         if data_name == 'BNCI2014004': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num = 'MI', 9, 3, 2, 1126, 250, 120
-        if data_name == 'BNCI2015001': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num = 'MI', 12, 13, 2, 2561, 512, 200
-        if data_name == 'BNCI2014001-4': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num = 'MI', 9, 22, 4, 1001, 250, 288
         if data_name == 'MI1-7': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num = 'MI', 7, 59, 2, 750, 250, 200
-        if data_name == 'MI1': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num, dim_e, dim_p = 'MI', 5, 59, 2, 750, 250, 200, 184, 750
-        if data_name == 'BNCI2014008': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num, weight = 'ERP', 8, 8, 2, 256, 256, 4200, 64,
-        if data_name == 'BNCI2015003': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num, weight = 'ERP', 10, 8, 2, 206, 256, 2520, 64
         if data_name == 'Zhou2016': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num = 'MI', 4, 14, 2, 1251, 250, -1
-        if data_name == 'Zhou2016_3': paradigm, N, chn, class_num, time_sample_num, sample_rate, trial_num = 'MI', 4, 14, 3, 1251, 250, -1
+        if paradigm is None:
+            raise ValueError(f'Unsupported dataset for this release: {data_name}')
         F1, D, F2 = 4, 2, 8
-
-        if 'BNCI2014008' in data_name:
-            F1, D, F2 = 8, 4, 16
         args = argparse.Namespace(trial_num=trial_num,
                                   time_sample_num=time_sample_num, sample_rate=sample_rate,
                                   N=N, chn=chn, class_num=class_num, paradigm=paradigm, data_name=data_name,
                                   F1=F1, D=D, F2=F2, weight=weight)
 
-        args.backbone = cli_args.backbone  # FastGatedConformer, DGMambaConformer, DBConformer
-        args.method = args.backbone + '_' + data_name
+        args.backbone = cli_args.backbone  # FastGatedConformer, DGMambaConformer, DBConformer, ablation variants
+        method_suffix = ''
+        if args.backbone == 'FastGatedConformer':
+            if cli_args.no_fgtm:
+                method_suffix += '_NoFGTM'
+            if cli_args.no_channel_attention:
+                method_suffix += '_NoChannelAttention'
+        args.method = args.backbone + method_suffix + '_' + data_name
         # DBConformer parameters
         args.gate_flag = False
         args.posemb_flag = True
+        args.fgtm_flag = not cli_args.no_fgtm
         args.chn_atten_flag = not cli_args.no_channel_attention
         args.branch = cli_args.branch  # [all, temporal, spatial]
-        if args.backbone == 'DBConformer' or args.backbone == 'DGMambaConformer' or args.backbone == 'FastGatedConformer':
+        if args.backbone in ['DBConformer', 'DGMambaConformer', 'FastGatedConformer',
+                             'FGTM_SpatialTransformer', 'FGTM_SpatialFGTM',
+                             'TemporalTransformer_NoSpatialTransformer']:
             args.emb_size = 40
             args.spa_dim = 16
             if data_name == 'BNCI2014001' or data_name == 'BNCI2014004':

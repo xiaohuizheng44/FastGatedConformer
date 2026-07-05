@@ -239,6 +239,16 @@ def cal_auc(loader, netF, netC):
     return auc * 100, all_output
 
 
+END_TO_END_BACKBONES = {
+    'DBConformer',
+    'DGMambaConformer',
+    'FastGatedConformer',
+    'FGTM_SpatialTransformer',
+    'FGTM_SpatialFGTM',
+    'TemporalTransformer_NoSpatialTransformer',
+}
+
+
 def cal_acc_comb(loader, model, flag=True, fc=None, args=None):
     start_test = True
     model.eval()
@@ -252,7 +262,7 @@ def cal_acc_comb(loader, model, flag=True, fc=None, args=None):
                 inputs = inputs.cuda()
             inputs = inputs
             if flag:
-                if args.backbone == 'ADFCNN' or 'Conformer' in args.backbone or 'CTNet' in args.backbone:
+                if args.backbone in END_TO_END_BACKBONES:
                     inputs = inputs.unsqueeze_(3)
                     inputs = inputs.permute(0, 3, 1, 2)
                 _, outputs = model(inputs)
@@ -294,7 +304,7 @@ def cal_acc_comb_dual_network(loader, netF, netC, netE, netP, flag=True, fc=None
                 inputs = inputs.cuda()
             inputs = inputs
             if flag:
-                if args.backbone == 'ADFCNN' or 'Conformer' in args.backbone:
+                if args.backbone in END_TO_END_BACKBONES:
                     inputs = inputs.unsqueeze_(3)
                     inputs = inputs.permute(0, 3, 1, 2)
                 if 'BNCI2014001' in args.data_name or args.data_name == 'BNCI2014002' or args.data_name == 'BNCI2015001' or args.data_name == 'Zhou2016':
@@ -341,7 +351,7 @@ def cal_acc_comb_dual(loader, netF, netC, flag=True, fc=None, args=None):
                 inputs = inputs.cuda()
             inputs = inputs
             if flag:
-                if args.backbone == 'ADFCNN' or args.backbone == 'Conformer':
+                if args.backbone in END_TO_END_BACKBONES:
                     inputs = inputs.unsqueeze_(3)
                     inputs = inputs.permute(0, 3, 1, 2)
                 feas = netF(inputs)

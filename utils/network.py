@@ -5,47 +5,33 @@
 import numpy as np
 import torch as tr
 import torch.nn as nn
-import torch.nn.functional as F
-import torch.nn.utils.weight_norm as weightNorm
-from torch.nn import TransformerEncoder, TransformerEncoderLayer
 
 from models.EEGNet import EEGNet_feature, EEGNet
-from models.FC import FC, FC_xy, FC_wave, FC_wave_xy, FC_xy_2l
-from models.DeepConvNet import DeepConvNet
+from models.FC import FC, FC_xy
 from models.ShallowConvNet import ShallowConvNet
-try:
-    from models.ShallowConvNet_V2 import ShallowConvNetV2
-except ImportError:
-    ShallowConvNetV2 = None
-from models.EEGNeX import EEGNeX
-from models.IFNetV2 import IFNet  # IFNetV2
-from models.FBCNet import FBCNet
-from models.ADFCNN import ADFCNN
-try:
-    from models.Conformer import Conformer
-except ImportError:
-    Conformer = None
-try:
-    from models.FBMSNet import FBMSNet
-except ImportError:
-    FBMSNet = None
 from models.DBConformer import DBConformer
 from models.DGMambaConformer import DGMambaConformer
 from models.FastGatedConformer import FastGatedConformer
-try:
-    from models.DBConformer_V2 import DBConformerV2
-except ImportError:
-    DBConformerV2 = None
-try:
-    from models.CTNet import CTNet
-except ImportError:
-    CTNet = None
+from models.DBConformerAblations import FGTMSpatialFGTM, FGTMSpatialTransformer, TemporalTransformerNoSpatialTransformer
 
 
-try:
-    from models.IFMambaNet import IFMambaNet
-except ImportError:
-    IFMambaNet = None
+def infer_feature_deep_dim_no_side_effect(netF, args, input_shape):
+    was_training = netF.training
+    cpu_rng_state = tr.get_rng_state()
+    cuda_rng_states = tr.cuda.get_rng_state_all() if tr.cuda.is_available() else None
+    try:
+        netF.eval()
+        with tr.no_grad():
+            dummy = tr.zeros(*input_shape)
+            features = netF(dummy)
+            if isinstance(features, tuple):
+                features = features[0]
+            args.feature_deep_dim = int(features.reshape(features.size(0), -1).shape[1])
+    finally:
+        netF.train(was_training)
+        tr.set_rng_state(cpu_rng_state)
+        if cuda_rng_states is not None:
+            tr.cuda.set_rng_state_all(cuda_rng_states)
 
 
 
@@ -64,96 +50,12 @@ def backbone_net(args, return_type='y'):
                           F2=F2,
                           dropoutRate=args.dropoutRate,  # TODO: 0.25 in within, 0.5 in cross-subject
                           norm_rate=0.5)
-    with tr.no_grad():
-        dummy = tr.zeros(2, 1, args.chn, args.time_sample_num)
-        args.feature_deep_dim = int(netF(dummy).reshape(2, -1).shape[1])
+    infer_feature_deep_dim_no_side_effect(netF, args, (2, 1, args.chn, args.time_sample_num))
     if return_type == 'y':
         netC = FC(args.feature_deep_dim, args.class_num)
     elif return_type == 'xy':
         netC = FC_xy(args.feature_deep_dim, args.class_num)
     return netF, netC
-
-
-def backbone_net_ifnet(args, return_type='xy'):
-    netF = IFNet(args.data_name, args.chn, args.embed_dims, kernel_size=63, radix=1, patch_size=args.patch_size, time_points=args.time_sample_num, num_classes=args.class_num)
-    if return_type == 'y':
-        netC = FC(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
-
-def backbone_net_scnn_v2(args, return_type='xy'):
-    if ShallowConvNetV2 is None:
-        raise ImportError('models.ShallowConvNet_V2 is not available in this repository.')
-    netF = ShallowConvNetV2(Chans=args.chn, Samples=args.time_sample_num, dropoutRate=args.dropout_rate, midDim=40)
-    if return_type == 'y':
-        netC = FC(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
-
-def backbone_net_CTNet(args, return_type='xy'):
-    if CTNet is None:
-        raise ImportError('models.CTNet dependencies are not available in this environment.')
-    netF = CTNet(
-        heads=2,
-        emb_size=16,
-        depth=6,
-        eeg1_f1=8,
-        eeg1_D=2,
-        eeg1_kernel_size=64,
-        eeg1_pooling_size1=8,
-        eeg1_pooling_size2=8,
-        eeg1_dropout_rate=args.dropout_rate,
-        eeg1_number_channel=args.chn,
-        number_class=args.class_num,
-        flatten_eeg1=240)
-    if return_type == 'y':
-        netC = FC(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
-def backbone_net_ifmambanet(args, return_type='xy'):
-    if IFMambaNet is None:
-        raise ImportError('models.IFMambaNet is not available in this repository.')
-    netF = IFMambaNet(in_channels=args.chn, num_classes=args.class_num, seq_len=args.time_sample_num, hidden_dim=args.embed_dims)
-    if return_type == 'y':
-        netC = FC(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
-def backbone_net_fbmsnet(args, return_type='xy'):
-    if FBMSNet is None:
-        raise ImportError('models.FBMSNet dependencies are not available in this environment.')
-    netF = FBMSNet(args, nChan=args.chn,  nTime=args.time_sample_num)
-    if return_type == 'y':
-        netC = FC(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
-def backbone_net_adfcnn(args, return_type='xy'):
-    netF = ADFCNN(num_channels=args.chn, sampling_rate=args.sample_rate)
-    if return_type == 'y':
-        netC = FC(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
-def backbone_net_fbcnet(args, return_type='xy'):
-    netF = FBCNet(data_name=args.data_name, nChan=args.chn, nTime=args.time_sample_num, nClass=args.class_num, nBands=args.nBands)
-    return netF
-
-def backbone_net_conformer(args, return_type='xy'):
-    if Conformer is None:
-        raise ImportError('models.Conformer dependencies are not available in this environment.')
-    netF = Conformer(args, emb_size=40, depth=6, chn=args.chn, n_classes=args.class_num)
-    return netF
-
 
 def backbone_net_dbconformer(args):
     netF = DBConformer(args, emb_size=args.emb_size, tem_depth=args.transformer_depth_tem, chn_depth=args.transformer_depth_chn, chn=args.chn, n_classes=args.class_num)  # TODO
@@ -167,63 +69,17 @@ def backbone_net_fastgatedconformer(args):
     netF = FastGatedConformer(args, emb_size=args.emb_size, tem_depth=args.transformer_depth_tem, chn_depth=args.transformer_depth_chn, chn=args.chn, n_classes=args.class_num)
     return netF
 
-def backbone_net_dbconformer_plot(args):
-    if DBConformerV2 is None:
-        raise ImportError('models.DBConformer_V2 is not available in this repository.')
-    netF = DBConformerV2(args, emb_size=args.emb_size, tem_depth=args.transformer_depth_tem, chn_depth=args.transformer_depth_chn, chn=args.chn, n_classes=args.class_num)  # TODO
+def backbone_net_fgtm_spatial_transformer(args):
+    netF = FGTMSpatialTransformer(args, emb_size=args.emb_size, tem_depth=args.transformer_depth_tem, chn_depth=args.transformer_depth_chn, chn=args.chn, n_classes=args.class_num)
     return netF
 
+def backbone_net_fgtm_spatial_fgtm(args):
+    netF = FGTMSpatialFGTM(args, emb_size=args.emb_size, tem_depth=args.transformer_depth_tem, chn_depth=args.transformer_depth_chn, chn=args.chn, n_classes=args.class_num)
+    return netF
 
-def backbone_net_eegnex(args, return_type='y'):
-    try:
-        F1, D, F2 = args.F1, args.D, args.F2
-    except:
-        F1, D, F2 = 4, 2, 8
-    print('F1, D, F2:', F1, D, F2)
-    netF = EEGNeX(classes_num=args.class_num,
-                  in_channels=args.chn,
-                  time_step=args.time_sample_num)
-    if return_type == 'y':
-        netC = FC(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
-
-def backbone_net_wave(args, return_type='y'):
-    try:
-        F1, D, F2 = args.F1, args.D, args.F2
-    except:
-        F1, D, F2 = 4, 2, 8
-    print('F1, D, F2:', F1, D, F2)
-    netF = EEGWaveNet(n_chans=args.chn, n_classes=args.class_num)
-    if return_type == 'y':
-        netC = FC_wave(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_wave_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
-
-def backbone_net_deep(args, return_type='y'):
-    try:
-        F1, D, F2 = args.F1, args.D, args.F2
-    except:
-        F1, D, F2 = 4, 2, 8
-    print('F1, D, F2:', F1, D, F2)
-    netF = DeepConvNet(n_classes=args.class_num,
-                       input_ch=args.chn,
-                       input_time=args.time_sample_num,
-                       batch_norm=True,
-                       batch_norm_alpha=0.1)
-    with tr.no_grad():
-        dummy = tr.zeros(2, 1, args.chn, args.time_sample_num)
-        args.feature_deep_dim = int(netF(dummy).reshape(2, -1).shape[1])
-    if return_type == 'y':
-        netC = FC(args.feature_deep_dim, args.class_num)
-    elif return_type == 'xy':
-        netC = FC_xy(args.feature_deep_dim, args.class_num)
-    return netF, netC
-
+def backbone_net_temporal_transformer_no_spatial_transformer(args):
+    netF = TemporalTransformerNoSpatialTransformer(args, emb_size=args.emb_size, tem_depth=args.transformer_depth_tem, chn_depth=args.transformer_depth_chn, chn=args.chn, n_classes=args.class_num)
+    return netF
 
 def backbone_net_shallow(args, return_type='y'):
     try:
@@ -236,9 +92,7 @@ def backbone_net_shallow(args, return_type='y'):
                           input_time=args.time_sample_num,
                           batch_norm=True,
                           batch_norm_alpha=0.1)
-    with tr.no_grad():
-        dummy = tr.zeros(2, 1, args.chn, args.time_sample_num)
-        args.feature_deep_dim = int(netF(dummy).reshape(2, -1).shape[1])
+    infer_feature_deep_dim_no_side_effect(netF, args, (2, 1, args.chn, args.time_sample_num))
     if return_type == 'y':
         netC = FC(args.feature_deep_dim, args.class_num)
     elif return_type == 'xy':
@@ -544,75 +398,3 @@ class AdversarialNetwork(nn.Module):
     def get_parameters(self):
         return [{"params": self.parameters(), "lr_mult": 10, 'decay_mult': 2}]
 
-
-class EEGWaveNet(nn.Module):
-    def __init__(self, n_chans, n_classes):
-        super(EEGWaveNet, self).__init__()
-
-        self.temp_conv1 = nn.Conv1d(n_chans, n_chans, kernel_size=2, stride=2, groups=n_chans)
-        self.temp_conv2 = nn.Conv1d(n_chans, n_chans, kernel_size=2, stride=2, groups=n_chans)
-        self.temp_conv3 = nn.Conv1d(n_chans, n_chans, kernel_size=2, stride=2, groups=n_chans)
-        self.temp_conv4 = nn.Conv1d(n_chans, n_chans, kernel_size=2, stride=2, groups=n_chans)
-        self.temp_conv5 = nn.Conv1d(n_chans, n_chans, kernel_size=2, stride=2, groups=n_chans)
-        self.temp_conv6 = nn.Conv1d(n_chans, n_chans, kernel_size=2, stride=2, groups=n_chans)
-
-        self.chpool1 = nn.Sequential(
-            nn.Conv1d(n_chans, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01),
-            nn.Conv1d(32, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01))
-
-        self.chpool2 = nn.Sequential(
-            nn.Conv1d(n_chans, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01),
-            nn.Conv1d(32, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01))
-
-        self.chpool3 = nn.Sequential(
-            nn.Conv1d(n_chans, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01),
-            nn.Conv1d(32, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01))
-
-        self.chpool4 = nn.Sequential(
-            nn.Conv1d(n_chans, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01),
-            nn.Conv1d(32, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01))
-
-        self.chpool5 = nn.Sequential(
-            nn.Conv1d(n_chans, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01),
-            nn.Conv1d(32, 32, kernel_size=4, groups=1),
-            nn.BatchNorm1d(32),
-            nn.LeakyReLU(0.01))
-
-    def forward(self, x, return_feature=False):
-        x = x.squeeze(2)
-        temp_x = self.temp_conv1(x)
-        temp_w1 = self.temp_conv2(temp_x)
-        temp_w2 = self.temp_conv3(temp_w1)
-        temp_w3 = self.temp_conv4(temp_w2)
-        temp_w4 = self.temp_conv5(temp_w3)
-        temp_w5 = self.temp_conv6(temp_w4)
-
-        w1 = self.chpool1(temp_w1).mean(dim=(-1))
-        w2 = self.chpool2(temp_w2).mean(dim=(-1))
-        w3 = self.chpool3(temp_w3).mean(dim=(-1))
-        w4 = self.chpool4(temp_w4).mean(dim=(-1))
-        w5 = self.chpool5(temp_w5).mean(dim=(-1))
-
-        concat_vector = tr.cat([w1, w2, w3, w4, w5], 1)
-        return concat_vector
-        # classes = self.classifier(concat_vector)
-        #
-        # return classes

@@ -65,12 +65,13 @@ class FastGatedConformer(nn.Module):
         self.posemb_flag = args.posemb_flag
         self.branch = args.branch
         self.chn_atten_flag = args.chn_atten_flag
+        self.fgtm_flag = getattr(args, 'fgtm_flag', True)
 
         if args.posemb_flag:
             self.pos_embedding_temporal = nn.Parameter(torch.randn(1, self.P, self.D))
             self.pos_embedding_spatial = nn.Parameter(torch.randn(1, self.C, self.D))
 
-        self.temporal_mixer = FastTemporalMixer(tem_depth, emb_size)
+        self.temporal_mixer = FastTemporalMixer(tem_depth, emb_size) if self.fgtm_flag else nn.Identity()
 
         if args.gate_flag or self.branch == 'temporal' or self.branch == 'spatial':
             self.gate_fc = Gate_FC(emb_size)

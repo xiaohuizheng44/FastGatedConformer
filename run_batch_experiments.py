@@ -17,12 +17,28 @@ EXPERIMENTS = {
         "backbone": "FastGatedConformer",
         "extra": ["--no-channel-attention"],
     },
+    "fastgate_no_fgtm_no_channel_attention": {
+        "backbone": "FastGatedConformer",
+        "extra": ["--no-fgtm", "--no-channel-attention"],
+    },
     "fastgate_temporal_only": {
         "backbone": "FastGatedConformer",
         "extra": ["--branch", "temporal"],
     },
     "dbconformer": {
         "backbone": "DBConformer",
+        "extra": [],
+    },
+    "fgtm_spatial_transformer": {
+        "backbone": "FGTM_SpatialTransformer",
+        "extra": [],
+    },
+    "fgtm_spatial_fgtm": {
+        "backbone": "FGTM_SpatialFGTM",
+        "extra": [],
+    },
+    "temporal_transformer_no_spatial_transformer": {
+        "backbone": "TemporalTransformer_NoSpatialTransformer",
         "extra": [],
     },
 }
@@ -54,7 +70,7 @@ def main():
     parser.add_argument(
         "--experiments",
         nargs="+",
-        default=["fastgate_no_channel_attention", "fastgate_temporal_only"],
+        default=["fgtm_spatial_transformer", "temporal_transformer_no_spatial_transformer"],
         choices=list(EXPERIMENTS.keys()),
         help="Experiments to run in sequence.",
     )

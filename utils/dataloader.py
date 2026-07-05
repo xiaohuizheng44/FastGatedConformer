@@ -189,6 +189,17 @@ def data_process(args, dataset):
         indices = np.concatenate(indices, axis=0)
         X = X[indices]
         y = y[indices]
+    elif dataset == 'OpenBMI':
+        paradigm = 'MI'
+        num_subjects = 54
+        ch_num = 62
+        sample_rate = 250 if X.shape[-1] <= 1200 else 1000
+
+        # OpenBMI is exported from MOABB Lee2019_MI with only left/right hand
+        # trials, sorted by subject/session/run in prepare_moabb_datasets.py.
+        y[np.where(y == 'left_hand')] = 0
+        y[np.where(y == 'right_hand')] = 1
+        y = y.astype(int)
     elif dataset == 'BNCI2015001':
         paradigm = 'MI'
         num_subjects = 12
@@ -232,13 +243,8 @@ def data_process(args, dataset):
     elif dataset == 'MI1-7':
         paradigm = 'MI'
         num_subjects = 7
-        sample_rate = 1000
+        sample_rate = 250
         ch_num = 59
-        print('MI downsampled')
-        require_mne()
-        X = mne.filter.resample(X, down=4)
-        sample_rate = int(sample_rate // 4)
-
         if args.backbone == 'deep':
             print('downsample...')
             require_mne()
@@ -247,12 +253,8 @@ def data_process(args, dataset):
     elif dataset == 'MI1':
         paradigm = 'MI'
         num_subjects = 5
-        sample_rate = 1000
+        sample_rate = 250
         ch_num = 59
-        print('MI downsampled')
-        require_mne()
-        X = mne.filter.resample(X, down=4)
-        sample_rate = int(sample_rate // 4)
         X = np.concatenate([X[200:1000, :, :], X[1200:1400, :, :]], axis=0)  # S0 and S5 is left hand/right foot
         y = np.concatenate([y[200:1000], y[1200:1400]], axis=0)  # S0 and S5 is left hand/right foot
         if args.backbone == 'deep':
