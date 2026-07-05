@@ -99,7 +99,7 @@ def data_process(args, dataset):
             # only use two classes [right_hand, feet]
             cnt = 0
             for j in inds:
-                if y[j] in ['left_hand', 'right_hand']:  # TODO left_hand, right_hand, feet
+                if y[j] in ['left_hand', 'right_hand']:
                     indices.append(j)
                     cnt += 1
             trials_arr.append(cnt)
@@ -111,7 +111,7 @@ def data_process(args, dataset):
         if args.backbone == 'deep':
             print('downsample...')
             require_mne()
-            X = mne.filter.resample(X, down=3)  # TODO
+            X = mne.filter.resample(X, down=3)
     elif dataset == 'Zhou2016_3':
         paradigm = 'MI'
         num_subjects = 4
@@ -131,7 +131,7 @@ def data_process(args, dataset):
             # only use two classes [right_hand, feet]
             cnt = 0
             for j in inds:
-                if y[j] in ['left_hand', 'right_hand', 'feet']:  # TODO left_hand, right_hand, feet
+                if y[j] in ['left_hand', 'right_hand', 'feet']:
                     indices.append(j)
                     cnt += 1
             trials_arr.append(cnt)
@@ -144,7 +144,7 @@ def data_process(args, dataset):
         if args.backbone == 'deep':
             print('downsample...')
             require_mne()
-            X = mne.filter.resample(X, down=3)  # TODO
+            X = mne.filter.resample(X, down=3)
     elif dataset == 'BNCI2014002':
         paradigm = 'MI'
         num_subjects = 14
@@ -161,11 +161,11 @@ def data_process(args, dataset):
         if args.backbone == 'deep':
             print('downsample...')
             require_mne()
-            X = mne.filter.resample(X, down=10)  # TODO
+            X = mne.filter.resample(X, down=10)
         if args.backbone == 'shallow':
             print('downsample...')
             require_mne()
-            X = mne.filter.resample(X, down=4)  # TODO
+            X = mne.filter.resample(X, down=4)
     elif dataset == 'BNCI2014004':
         paradigm = 'MI'
         num_subjects = 9
@@ -182,10 +182,10 @@ def data_process(args, dataset):
                                [160, 120, 160, 160, 160],  # 760
                                [120, 120, 160, 160, 160]])  # 720
 
-        # only use session 1 first 120 trials, remove other sessions TODO
+        # Follow the evaluation protocol: use the first 120 trials from session 1.
         indices = []
         for i in range(num_subjects):
-            indices.append(np.arange(120) + np.sum(trials_arr[:i, :]))  # TODO 120
+            indices.append(np.arange(120) + np.sum(trials_arr[:i, :]))
         indices = np.concatenate(indices, axis=0)
         X = X[indices]
         y = y[indices]
@@ -222,11 +222,11 @@ def data_process(args, dataset):
         if args.backbone == 'deep':
             print('downsample...')
             require_mne()
-            X = mne.filter.resample(X, down=10)  # TODO
+            X = mne.filter.resample(X, down=10)
         if args.backbone == 'shallow':
             print('downsample...')
             require_mne()
-            X = mne.filter.resample(X, down=4)  # TODO
+            X = mne.filter.resample(X, down=4)
     elif dataset == 'BNCI2014001-4':
         paradigm = 'MI'
         num_subjects = 9
@@ -248,7 +248,7 @@ def data_process(args, dataset):
         if args.backbone == 'deep':
             print('downsample...')
             require_mne()
-            X = mne.filter.resample(X, down=3)  # TODO
+            X = mne.filter.resample(X, down=3)
             sample_rate = int(sample_rate // 3)
     elif dataset == 'MI1':
         paradigm = 'MI'
@@ -260,7 +260,7 @@ def data_process(args, dataset):
         if args.backbone == 'deep':
             print('downsample...')
             require_mne()
-            X = mne.filter.resample(X, down=3)  # TODO
+            X = mne.filter.resample(X, down=3)
             sample_rate = int(sample_rate // 3)
     elif 'BNCI2014008' in dataset:
         paradigm = 'ERP'

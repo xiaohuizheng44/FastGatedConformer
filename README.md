@@ -7,11 +7,11 @@ FastGatedConformer is a lightweight modification of DBConformer for cross-subjec
 ## What Is Included
 
 ```text
-DBConformer_LOSO.py                 Main LOSO training and evaluation entry
+FastGatedConformer_LOSO.py                 Main LOSO training and evaluation entry
 run_baseline_experiments.py         Runs EEGNet and ShallowConvNet baselines
 run_batch_experiments.py            Runs FastGatedConformer, DBConformer, and ablations
 models/
-  DBConformer.py                    Original DBConformer backbone used as the main reference
+  DBConformer.py                    Reference DBConformer baseline and shared backbone components
   FastGatedConformer.py             Proposed lightweight model
   DBConformerAblations.py           Structural ablation variants
   DGMambaConformer.py               Exploratory Mamba-style variant
@@ -89,13 +89,13 @@ python tools/convert_bciciv_ds1_to_mi1.py
 Run FastGatedConformer on the five datasets:
 
 ```bash
-python DBConformer_LOSO.py 0 --backbone FastGatedConformer --data-names BNCI2014001 BNCI2014002 BNCI2014004 Zhou2016 MI1-7 --seeds 1 2 3 4 5 --max-epoch 100 --batch-size 32
+python FastGatedConformer_LOSO.py 0 --backbone FastGatedConformer --data-names BNCI2014001 BNCI2014002 BNCI2014004 Zhou2016 MI1-7 --seeds 1 2 3 4 5 --max-epoch 100 --batch-size 32
 ```
 
 Run DBConformer:
 
 ```bash
-python DBConformer_LOSO.py 0 --backbone DBConformer --data-names BNCI2014001 BNCI2014002 BNCI2014004 Zhou2016 MI1-7 --seeds 1 2 3 4 5 --max-epoch 100 --batch-size 32
+python FastGatedConformer_LOSO.py 0 --backbone DBConformer --data-names BNCI2014001 BNCI2014002 BNCI2014004 Zhou2016 MI1-7 --seeds 1 2 3 4 5 --max-epoch 100 --batch-size 32
 ```
 
 Run EEGNet and ShallowConvNet:

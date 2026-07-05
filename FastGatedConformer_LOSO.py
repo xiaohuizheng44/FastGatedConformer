@@ -1,12 +1,8 @@
-'''
-=================================================
-coding:utf-8
-@Time:      2025/5/6 10:58
-@File:      DBConformer_LOSO.py
-@Author:    Ziwei Wang
-@Function: Leave-One-Subject-Out (LOSO) scenario
-=================================================
-'''
+"""LOSO training entry for FastGatedConformer experiments.
+
+This script is adapted from the DBConformer LOSO training pipeline and keeps
+DBConformer as the closest reference baseline.
+"""
 import math
 import numpy as np
 import argparse
@@ -244,7 +240,7 @@ def train_target(args):
             optimizer_d.step()
         if iter_num % interval_iter == 0 or iter_num == max_iter:
             base_network.eval()
-            acc_t_te, _ = cal_acc_comb(dset_loaders["target-online"], base_network, args=args)  # TODO target-online
+            acc_t_te, _ = cal_acc_comb(dset_loaders["target-online"], base_network, args=args)
             log_str = 'Task: {}, Iter:{}/{}; Acc = {:.2f}%'.format(args.task_str, int(iter_num // len(dset_loaders["source"])), int(max_iter // len(dset_loaders["source"])), acc_t_te)
             args.log.record(log_str)
             base_network.train()
@@ -297,7 +293,7 @@ if __name__ == '__main__':
             if cli_args.no_channel_attention:
                 method_suffix += '_NoChannelAttention'
         args.method = args.backbone + method_suffix + '_' + data_name
-        # DBConformer parameters
+        # Shared DBConformer-family architecture settings.
         args.gate_flag = False
         args.posemb_flag = True
         args.fgtm_flag = not cli_args.no_fgtm

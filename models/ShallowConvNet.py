@@ -4,7 +4,7 @@ coding:utf-8
 @Time:      2023/12/5 17:08
 @File:      ShallowConvNet.py
 @Author:    Ziwei Wang
-@Function:
+@Function:  ShallowConvNet baseline for EEG motor imagery decoding
 =================================================
 '''
 

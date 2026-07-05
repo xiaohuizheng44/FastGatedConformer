@@ -4,7 +4,7 @@ coding:utf-8
 @Time:      2025/4/13 17:06
 @File:      DBConformer.py
 @Author:    Ziwei Wang
-@Function:  Original model code of "DBConformer: Dual-Branch Convolutional Transformer for EEG Decoding"
+@Function:  Reference DBConformer baseline and shared components for FastGatedConformer
 =================================================
 '''
 

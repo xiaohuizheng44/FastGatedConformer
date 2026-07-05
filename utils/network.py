@@ -48,7 +48,7 @@ def backbone_net(args, return_type='y'):
                           F1=F1,
                           D=D,
                           F2=F2,
-                          dropoutRate=args.dropoutRate,  # TODO: 0.25 in within, 0.5 in cross-subject
+                          dropoutRate=args.dropoutRate,
                           norm_rate=0.5)
     infer_feature_deep_dim_no_side_effect(netF, args, (2, 1, args.chn, args.time_sample_num))
     if return_type == 'y':
@@ -58,7 +58,7 @@ def backbone_net(args, return_type='y'):
     return netF, netC
 
 def backbone_net_dbconformer(args):
-    netF = DBConformer(args, emb_size=args.emb_size, tem_depth=args.transformer_depth_tem, chn_depth=args.transformer_depth_chn, chn=args.chn, n_classes=args.class_num)  # TODO
+    netF = DBConformer(args, emb_size=args.emb_size, tem_depth=args.transformer_depth_tem, chn_depth=args.transformer_depth_chn, chn=args.chn, n_classes=args.class_num)
     return netF
 
 def backbone_net_dgmambaconformer(args):
@@ -137,7 +137,7 @@ def netFea(args):
 #
 # def projector(args):
 #     projector_t = nn.Sequential(
-#         nn.Linear(args.dim_p, args.projector_dim1),  # TODO multiply configs.input_channels
+#         nn.Linear(args.dim_p, args.projector_dim1),
 #         nn.BatchNorm1d(args.projector_dim1),
 #         nn.ReLU(),  # delete nonlinear --> worse performance
 #         nn.Linear(args.projector_dim1, args.projector_dim2),
@@ -147,25 +147,25 @@ def netFea(args):
 #     return projector_t
 
 def encoder(args, nhead, nlayer):
-    """Transformer Encoder处理脑电信号"""
+    """Build a compact Transformer encoder for optional feature projection."""
     encoder_layer = TransformerEncoderLayer(
-        d_model=args.dim_e,  # 维度
-        nhead=nhead,  # 多头注意力
-        dim_feedforward=max(2 * args.dim_e, 128),  # 动态设置dim_feedforward
-        dropout=0.1,  # 避免过拟合
-        batch_first=True  # 使得 (N, T, C) 格式兼容
+        d_model=args.dim_e,
+        nhead=nhead,
+        dim_feedforward=max(2 * args.dim_e, 128),
+        dropout=0.1,
+        batch_first=True,
     )
     transformer_encoder = TransformerEncoder(encoder_layer, num_layers=nlayer)
     return transformer_encoder
 
 def projector(args):
-    """用于降维和特征提取"""
+    """Project features into the compact representation used by auxiliary heads."""
     projector_t = nn.Sequential(
         nn.Linear(args.dim_p, args.projector_dim1),
-        nn.LayerNorm(args.projector_dim1),  # within场景替换 BatchNorm1d 更适合小批量 EEG 训练
+        nn.LayerNorm(args.projector_dim1),
         nn.ReLU(inplace=True),
         nn.Linear(args.projector_dim1, args.projector_dim2),
-        nn.Tanh()  # 归一化输出
+        nn.Tanh()
     )
     return projector_t
 
@@ -179,7 +179,7 @@ def encoder_t(args):
 
 def projector_t(args):
     projector_t = nn.Sequential(
-        nn.Linear(args.dim_p, args.projector_dim1),  # TODO multiply configs.input_channels
+        nn.Linear(args.dim_p, args.projector_dim1),
         nn.BatchNorm1d(args.projector_dim1),
         nn.ReLU(),
         nn.Linear(args.projector_dim1, args.projector_dim2)).cuda()
@@ -195,7 +195,7 @@ def encoder_f(args):
 
 def projector_f(args):
     projector_t = nn.Sequential(
-        nn.Linear(args.dim_p, args.projector_dim1),  # TODO multiply configs.input_channels
+        nn.Linear(args.dim_p, args.projector_dim1),
         nn.BatchNorm1d(args.projector_dim1),
         nn.ReLU(),
         nn.Linear(args.projector_dim1, args.projector_dim2)).cuda()
@@ -211,7 +211,7 @@ def encoder_s(args):
 
 def projector_s(args):
     projector_t = nn.Sequential(
-        nn.Linear(args.dim_p, args.projector_dim1),  # TODO multiply configs.input_channels
+        nn.Linear(args.dim_p, args.projector_dim1),
         nn.BatchNorm1d(args.projector_dim1),
         nn.ReLU(),
         nn.Linear(args.projector_dim1, args.projector_dim2)).cuda()
@@ -397,4 +397,3 @@ class AdversarialNetwork(nn.Module):
 
     def get_parameters(self):
         return [{"params": self.parameters(), "lr_mult": 10, 'decay_mult': 2}]
-

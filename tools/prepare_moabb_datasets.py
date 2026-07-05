@@ -295,7 +295,7 @@ def export_openbmi_small_legacy(data_root: Path, sfreq: int) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Prepare MOABB datasets for DBConformer_LOSO.py.")
+    parser = argparse.ArgumentParser(description="Prepare MOABB datasets for FastGatedConformer_LOSO.py.")
     parser.add_argument(
         "--datasets",
         nargs="+",

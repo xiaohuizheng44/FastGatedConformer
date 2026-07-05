@@ -12,7 +12,7 @@ DEFAULT_BASELINES = ["EEGNet", "shallow"]
 def build_command(args, backbone):
     cmd = [
         sys.executable,
-        "DBConformer_LOSO.py",
+        "FastGatedConformer_LOSO.py",
     ]
     if args.device_id:
         cmd.append(args.device_id)
@@ -41,20 +41,20 @@ def main():
         "--datasets",
         nargs="+",
         default=DEFAULT_DATASETS,
-        help="Datasets passed to DBConformer_LOSO.py.",
+        help="Datasets passed to FastGatedConformer_LOSO.py.",
     )
     parser.add_argument(
         "--seeds",
         nargs="+",
         default=DEFAULT_SEEDS,
-        help="Seeds passed to DBConformer_LOSO.py.",
+        help="Seeds passed to FastGatedConformer_LOSO.py.",
     )
     parser.add_argument("--max-epoch", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument(
         "--device-id",
         default="",
-        help="Optional CUDA device id, e.g. 0. Leave empty to let DBConformer_LOSO.py auto-detect CUDA.",
+        help="Optional CUDA device id, e.g. 0. Leave empty to let FastGatedConformer_LOSO.py auto-detect CUDA.",
     )
     parser.add_argument(
         "--dry-run",

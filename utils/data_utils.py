@@ -76,13 +76,13 @@ def traintest_split_cross_subject_dwt(args, X, y, num_subjects, test_subject_id)
     if args.DWT_aug:
         src_aug_x = []
         src_aug_y = []
-        wavename = 'db5'  # TODO db5
+        wavename = 'db5'
         TcA0, TcD0 = pywt.dwt(X_lat, wavename)
         TcA1, TcD1 = pywt.dwt(X_rat, wavename)
         for k in range(Xs0.shape[0]):
             Xss0 = Xs0[k, :, :]
             Xss0 = np.expand_dims(Xss0, axis=0)
-            ScA0, ScD0 = pywt.dwt(Xss0, wavename)  # TODO dwt
+            ScA0, ScD0 = pywt.dwt(Xss0, wavename)
             Xs_aug0 = pywt.idwt(ScA0, TcD0, 'db5', 'smooth')
             Xt_aug0 = pywt.idwt(TcA0, ScD0, 'db5', 'smooth')
             # if args.align:
@@ -95,7 +95,7 @@ def traintest_split_cross_subject_dwt(args, X, y, num_subjects, test_subject_id)
         for m in range(Xs1.shape[0]):
             Xss1 = Xs1[m, :, :]
             Xss1 = np.expand_dims(Xss1, axis=0)
-            ScA1, ScD1 = pywt.dwt(Xss1, wavename)  # TODO dwt
+            ScA1, ScD1 = pywt.dwt(Xss1, wavename)
             Xs_aug1 = pywt.idwt(ScA1, TcD1, 'db5', 'smooth')
             Xt_aug1 = pywt.idwt(TcA1, ScD1, 'db5', 'smooth')
             # if args.align:
@@ -167,14 +167,14 @@ def traintest_split_cross_subject_dwt_class(args, X, y, num_subjects, test_subje
     if args.DWT_aug:
         src_aug_x = []
         src_aug_y = []
-        wavename = 'db5'  # TODO db5
+        wavename = 'db5'
         TcA0, TcD0 = pywt.dwt(X_lat.squeeze(), wavename)
         TcA1, TcD1 = pywt.dwt(X_rat.squeeze(), wavename)
         for m in range(len(src_x_0)):
             Xs0 = src_x_0[m]
             for k in range(Xs0.shape[0]):
                 Xss0 = Xs0[k, :, :]
-                ScA0, ScD0 = pywt.dwt(Xss0, wavename)  # TODO dwt
+                ScA0, ScD0 = pywt.dwt(Xss0, wavename)
                 Xs_aug0 = pywt.idwt(ScA0, TcD0, 'db5', 'smooth')
                 Xt_aug0 = pywt.idwt(TcA0, ScD0, 'db5', 'smooth')
                 if args.align:
@@ -188,7 +188,7 @@ def traintest_split_cross_subject_dwt_class(args, X, y, num_subjects, test_subje
             Xs1 = src_x_1[m]
             for k in range(Xs1.shape[0]):
                 Xss1 = Xs1[k]
-                ScA1, ScD1 = pywt.dwt(Xss1, wavename)  # TODO dwt
+                ScA1, ScD1 = pywt.dwt(Xss1, wavename)
                 Xs_aug1 = pywt.idwt(ScA1, TcD1, 'db5', 'smooth')
                 Xt_aug1 = pywt.idwt(TcA1, ScD1, 'db5', 'smooth')
                 if args.align:

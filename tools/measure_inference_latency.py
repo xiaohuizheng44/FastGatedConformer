@@ -2,7 +2,7 @@
 Measure inference latency for EEGNet, ShallowConvNet, DBConformer, and FastGatedConformer.
 
 This script does not train models and does not require real EEG data. It builds
-the same network definitions used by DBConformer_LOSO.py, creates dataset-shaped
+the same network definitions used by FastGatedConformer_LOSO.py, creates dataset-shaped
 dummy tensors, and measures forward-pass latency with fixed batch size.
 
 Outputs:
@@ -112,7 +112,7 @@ def make_dummy(args: SimpleNamespace, device: torch.device) -> torch.Tensor:
     if args.backbone in ["EEGNet", "shallow"]:
         shape = (args.batch_size, 1, args.chn, args.time_sample_num)
     else:
-        # Match DBConformer_LOSO.py before END_TO_END_BACKBONES forward:
+        # Match FastGatedConformer_LOSO.py before END_TO_END_BACKBONES forward:
         # inputs_source.unsqueeze_(3).permute(0, 3, 1, 2)
         shape = (args.batch_size, 1, args.chn, args.time_sample_num)
     return torch.randn(*shape, device=device)
